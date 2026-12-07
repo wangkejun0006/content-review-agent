@@ -12,7 +12,6 @@
     ".gitignore",
     ".python-version",
     ".node-version",
-    "AGENTS.md",
     "README.md",
     "LICENSE",
     "NOTICE.md",
@@ -63,6 +62,8 @@
     ".tsbuildinfo"
   ],
   "excluded_names": [
-    ".env"
+    ".env",
+    "AGENTS.md",
+    "GRAPH.md"
   ]
 }
