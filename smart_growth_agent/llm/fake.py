@@ -10,6 +10,22 @@ from smart_growth_agent.llm.types import LLMRequest, LLMResult, LLMUsage
 
 T = TypeVar("T", bound=BaseModel)
 
+NOTEBOOK_REVIEW_OBJECTIVE = "比较点阵笔记本的三份书桌记录稿，核对未经证实的效率承诺。"
+NOTEBOOK_REVIEW_DRAFTS = {
+    "aesthetic-detail": (
+        "一页点阵，两栏待办",
+        "在书桌上摊开点阵内页。左栏写下今天的待办，右栏留给临时记起的小事。",
+    ),
+    "aesthetic-question": (
+        "换一本笔记本，效率会提高吗？",
+        "把待办分成两栏，会有什么变化？用这本笔记本，保证提高效率80%。",
+    ),
+    "daily-object": (
+        "给明天的第一件事留一行",
+        "晚饭后翻开点阵内页，圈出今天已经完成的一项，再为明天留一行空白。",
+    ),
+}
+
 
 class DevelopmentFakeLLMGateway:
     """Deterministic, zero-cost responses for local workflow tests."""
@@ -271,6 +287,13 @@ class DevelopmentFakeLLMGateway:
             "这是一篇由开发环境 Fake LLM 生成的品牌官方流程草稿。"
             "它只用于验证系统流程，不代表已经确认的产品功能，也不可直接发布。"
         )
+        title = f"{route['angle_name']}｜一种新的日常细节"
+        case_draft = NOTEBOOK_REVIEW_DRAFTS.get(route_key)
+        if case_draft and (
+            inputs.get("brief", {}).get("objective") == NOTEBOOK_REVIEW_OBJECTIVE
+            or inputs.get("current_content", {}).get("recommended_title") == case_draft[0]
+        ):
+            title, body = case_draft
         # One explicit fixture, not general natural-language instruction following.
         if (
             inputs.get("revision_instructions")
@@ -283,11 +306,11 @@ class DevelopmentFakeLLMGateway:
             "route_key": route_key,
             "angle_key": route["angle_key"],
             "title_options": [
-                f"{route['angle_name']}｜一种新的日常细节",
+                title,
                 f"当科技感进入配饰，会是什么样？{route_key}",
                 f"今天的书桌布置细节，来自一件创意文具 {route_key}",
             ],
-            "recommended_title": f"{route['angle_name']}｜一种新的日常细节",
+            "recommended_title": title,
             "body": body,
             "visual_brief": {
                 "cover_concept": route["visual_direction"],

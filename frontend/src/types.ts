@@ -246,6 +246,27 @@ export interface ContentCandidate {
   payload: WriterPayload
 }
 
+export interface ReviewVersion {
+  id: string
+  version: number
+  title: string
+  body: string
+  compliance: Pick<ComplianceReport, 'has_blockers' | 'semantic_pass' | 'summary'> | null
+}
+
+export interface ReviewHistoryEntry {
+  id: string
+  created_at: string
+  decision: 'approved' | 'approved_with_edit' | 'request_changes' | 'rejected'
+  selected_candidate_id: string | null
+  route_key: string | null
+  selection_reason: string | null
+  change_request: string | null
+  outcome: 'approved' | 'rechecked' | 'blocked' | 'rejected' | null
+  source_version: ReviewVersion | null
+  result_version: ReviewVersion | null
+}
+
 export interface ComplianceReport {
   id: string
   content_version_id: string

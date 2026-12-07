@@ -7,7 +7,7 @@ from langgraph.types import interrupt
 from sqlalchemy import select
 
 from smart_growth_agent.agents.compliance_agent import CANDIDATE_REVIEW_GRAPH
-from smart_growth_agent.db.models import ContentCandidate, ContentVersion, HumanReview
+from smart_growth_agent.db.models import HumanReview
 from smart_growth_agent.domain.enums import ReviewDecision
 from smart_growth_agent.graph.runtime import GrowthRuntimeContext
 from smart_growth_agent.graph.state import GrowthState
@@ -82,24 +82,13 @@ async def apply_requested_changes(
     if review.selected_candidate_id is None:
         raise ValueError("request_changes requires selected candidate")
     context = runtime.context
-    async with context.session_factory() as session:
-        source = await session.scalar(
-            select(ContentVersion)
-            .join(ContentCandidate, ContentCandidate.id == ContentVersion.candidate_id)
-            .where(
-                ContentCandidate.id == review.selected_candidate_id,
-                ContentCandidate.brand_id == state["brand_id"],
-                ContentCandidate.run_id == state["run_id"],
-                ContentVersion.version == ContentCandidate.current_version,
-            )
-        )
-    if source is None:
+    if review.content_version_id is None:
         raise RuntimeError("request changes source version is missing")
     service = ComplianceService(context.session_factory, context.llm_gateway)
     await service.rewrite_content_version(
         brand_id=state["brand_id"],
         candidate_id=review.selected_candidate_id,
-        source_version_id=source.id,
+        source_version_id=review.content_version_id,
         revision_instructions=review.payload["change_request"],
     )
     result = await CANDIDATE_REVIEW_GRAPH.ainvoke(

@@ -113,10 +113,21 @@ async def run(args, report):
         assert selected["current_version"] > report["before"]["current_version"]
         assert selected["payload"]["body"] != report["before"]["payload"]["body"]
         assert "资料不足时暂停无依据结论" in selected["payload"]["body"]
-        await request(
+        reason = "定稿保留了补证说明，并补充了书桌记录的具体用法。"
+        edited = {
+            **selected["payload"],
+            "body": selected["payload"]["body"] + "\n左栏记待办，右栏留白。",
+        }
+        edit = await request(
             "POST",
             review_path,
-            {"decision": "approved", "selected_candidate_id": selected["id"]},
+            {
+                "decision": "approved_with_edit",
+                "selected_candidate_id": selected["id"],
+                "selected_content_version_id": selected["content_version_id"],
+                "edited_content": edited,
+                "selection_reason": reason,
+            },
             reviewer,
             "approve",
             202,
@@ -124,11 +135,20 @@ async def run(args, report):
         await worker("approval")
         run = await request("GET", f"/v1/growth-runs/{run_id}", token=editor)
         assert run["status"] == "ready_for_manual_publish", run.get("error")
+        history = await request("GET", review_path, token=editor)
+        approval = next(event for event in history if event["id"] == edit["id"])
+        assert approval["outcome"] == "approved" and approval["selection_reason"] == reason
+        assert approval["source_version"]["id"] == selected["content_version_id"]
+        result = approval["result_version"]
+        assert result["id"] != selected["content_version_id"] and result["body"] == edited["body"]
+        assert result["version"] > selected["current_version"]
+        assert result["compliance"]["semantic_pass"] and not result["compliance"]["has_blockers"]
+        report["edited_approval"] = approval
         publication = await request(
             "POST",
             "/v1/publications",
             {
-                "content_version_id": selected["content_version_id"],
+                "content_version_id": result["id"],
                 "platform": "xhs",
                 "platform_content_id": prefix,
                 "url": "https://example.com/fictional-publication",

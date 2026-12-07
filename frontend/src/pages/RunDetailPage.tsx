@@ -1,11 +1,13 @@
 import clsx from 'clsx'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Image as ImageIcon, Film, Megaphone, LoaderCircle, MessageSquareText, RefreshCw, RotateCcw, ShieldAlert, Sparkles, XCircle } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Check, CheckCircle2, Image as ImageIcon, Film, Megaphone, LoaderCircle, RefreshCw, ShieldAlert } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { ReviewHistory } from '../components/ReviewHistory'
+import { ReviewDecisionPanel } from '../components/ReviewDecisionPanel'
 import { PageHelpButton } from '../components/PageHeader'
-import { Button, Callout, Card, LoadingBlock, StatusBadge, TextAreaField } from '../components/ui'
+import { Button, Callout, Card, LoadingBlock, StatusBadge } from '../components/ui'
 import { api } from '../lib/api'
 import { buildMediaProductionPrompt } from '../lib/mediaPrompt'
 import type { ComplianceReport, ContentCandidate, ScoreReport } from '../types'
@@ -20,6 +22,7 @@ const dimensionLabels: Record<string, string> = {
 }
 
 function CandidateCard({ candidate, compliance, score, selected, recommended, finalized, onSelect }: { candidate: ContentCandidate; compliance?: ComplianceReport; score?: ScoreReport; selected: boolean; recommended: boolean; finalized: boolean; onSelect: () => void }) {
+  const blocked = compliance && (compliance.has_blockers || !compliance.semantic_pass)
   const mediaPrompt = finalized ? buildMediaProductionPrompt(candidate) : candidate.payload.media_plan.preferred_generation_prompt
   return (
     <Card className={clsx('relative cursor-pointer overflow-hidden transition duration-200', selected ? 'ring-2 ring-brand-500 shadow-lift' : 'hover:-translate-y-1 hover:shadow-lift')}>
@@ -100,9 +103,9 @@ function CandidateCard({ candidate, compliance, score, selected, recommended, fi
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500">合规状态</span>
               {compliance ? (
-                <span className={clsx('inline-flex items-center gap-1 text-xs font-bold', compliance.has_blockers ? 'text-red-600' : 'text-emerald-600')}>
-                  {compliance.has_blockers ? <ShieldAlert className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-                  {compliance.has_blockers ? '存在阻断项' : '当前版本通过'}
+                <span className={clsx('inline-flex items-center gap-1 text-xs font-bold', blocked ? 'text-red-600' : 'text-emerald-600')}>
+                  {blocked ? <ShieldAlert className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+                  {blocked ? '存在阻断项' : '当前版本通过'}
                 </span>
               ) : (
                 <span className="text-xs text-slate-400">等待报告</span>
@@ -110,7 +113,7 @@ function CandidateCard({ candidate, compliance, score, selected, recommended, fi
             </div>
             {compliance?.findings.length ? (
               <div className="mt-3 space-y-2">
-                {compliance.findings.slice(0, 3).map((finding) => (
+                {compliance.findings.map((finding) => (
                   <div key={finding.id} className={clsx('rounded-xl px-3 py-2 text-xs leading-5', finding.severity === 'blocker' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700')}>
                     <strong>{finding.category}</strong>：{finding.message}
                   </div>
@@ -148,6 +151,10 @@ function CandidateCard({ candidate, compliance, score, selected, recommended, fi
 
 export function RunDetailPage() {
   const { runId = '' } = useParams()
+  return <RunDetail key={runId} runId={runId} />
+}
+
+function RunDetail({ runId }: { runId: string }) {
   const { principal } = useAuth()
   const queryClient = useQueryClient()
   const runQuery = useQuery({
@@ -168,17 +175,17 @@ export function RunDetailPage() {
     enabled: !!runQuery.data,
   })
   const candidatesQuery = useQuery({
-    queryKey: ['run', runId, 'candidates'],
+    queryKey: ['run', runId, 'candidates', runQuery.data?.updated_at],
     queryFn: () => api.getCandidates(runId),
     enabled: contentReady,
   })
   const complianceQuery = useQuery({
-    queryKey: ['run', runId, 'compliance'],
+    queryKey: ['run', runId, 'compliance', runQuery.data?.updated_at],
     queryFn: () => api.getCompliance(runId),
     enabled: contentReady,
   })
   const scoresQuery = useQuery({
-    queryKey: ['run', runId, 'scores'],
+    queryKey: ['run', runId, 'scores', runQuery.data?.updated_at],
     queryFn: () => api.getScores(runId),
     enabled: contentReady,
   })
@@ -188,11 +195,12 @@ export function RunDetailPage() {
     enabled: contentReady,
   })
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [changeRequest, setChangeRequest] = useState('')
-  const [editedBody, setEditedBody] = useState('')
-  const [reviewMode, setReviewMode] = useState<'none' | 'changes' | 'edit'>('none')
-  const [reviewError, setReviewError] = useState('')
-  const candidates = useMemo(() => candidatesQuery.data || [], [candidatesQuery.data])
+  const reviewsQuery = useQuery({
+    queryKey: ['run', runId, 'reviews', runQuery.data?.updated_at],
+    queryFn: () => api.getReviews(runId),
+    enabled: !!runQuery.data,
+  })
+  const candidates = candidatesQuery.data || []
   const productContext = contextsQuery.data?.find((context) => context.context_type === 'product')
   const knowledgeWarnings = Array.isArray(productContext?.payload.missing_information)
     ? (productContext.payload.missing_information as string[])
@@ -203,21 +211,13 @@ export function RunDetailPage() {
   const allowedClaims = Array.isArray(productContext?.payload.allowed_claims)
     ? productContext.payload.allowed_claims
     : []
-  useEffect(() => {
-    if (!selectedId && runQuery.data && candidates.length) setSelectedId(runQuery.data.recommended_candidate_id || candidates[0].id)
-  }, [candidates, runQuery.data, selectedId])
   const selectedCandidate = candidates.find((candidate) => candidate.id === selectedId)
+    || candidates.find((candidate) => candidate.id === runQuery.data?.selected_candidate_id)
+    || candidates.find((candidate) => candidate.id === runQuery.data?.recommended_candidate_id)
+    || candidates[0]
   const complianceMap = new Map((complianceQuery.data || []).map((report) => [report.content_version_id, report]))
   const scoreMap = new Map((scoresQuery.data || []).map((report) => [report.content_version_id, report]))
   const canReview = runQuery.data?.status === 'waiting_human' && (principal?.role === 'reviewer' || principal?.role === 'admin')
-  const reviewMutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) => api.submitReview(runId, payload),
-    onSuccess: async () => {
-      setReviewMode('none')
-      await queryClient.invalidateQueries({ queryKey: ['run', runId] })
-    },
-    onError: (reason) => setReviewError(reason instanceof Error ? reason.message : '审核提交失败'),
-  })
   if (runQuery.isLoading) return <LoadingBlock label="正在读取运行详情" />
   const run = runQuery.data
   if (!run)
@@ -226,19 +226,6 @@ export function RunDetailPage() {
         请返回运行列表重新选择。
       </Callout>
     )
-
-  const submitDecision = (decision: string) => {
-    setReviewError('')
-    const payload: Record<string, unknown> = { decision }
-    if (decision !== 'rejected') payload.selected_candidate_id = selectedId
-    if (decision === 'request_changes') payload.change_request = changeRequest
-    if (decision === 'approved_with_edit' && selectedCandidate)
-      payload.edited_content = {
-        ...selectedCandidate.payload,
-        body: editedBody,
-      }
-    reviewMutation.mutate(payload)
-  }
 
   return (
     <div className="animate-fade-up">
@@ -249,7 +236,7 @@ export function RunDetailPage() {
         </Link>
         <div className="flex items-center gap-2">
           <PageHelpButton title="运行详情" />
-          <Button variant="secondary" onClick={() => runQuery.refetch()} loading={runQuery.isFetching}>
+          <Button variant="secondary" onClick={() => queryClient.invalidateQueries({ queryKey: ['run', runId] })} loading={runQuery.isFetching}>
             <RefreshCw className="h-4 w-4" />
             刷新
           </Button>
@@ -283,6 +270,8 @@ export function RunDetailPage() {
           </div>
         </div>
       </Card>
+      {reviewsQuery.data && reviewsQuery.data.length > 0 && <ReviewHistory entries={reviewsQuery.data} />}
+      {reviewsQuery.error && <div className="mt-5"><Callout title="审核记录读取失败" tone="warning">{reviewsQuery.error.message}</Callout></div>}
       {coverageQuery.data && (
         <Card className="mt-5 p-5">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
@@ -397,87 +386,18 @@ export function RunDetailPage() {
                   candidate={candidate}
                   compliance={complianceMap.get(candidate.content_version_id)}
                   score={scoreMap.get(candidate.content_version_id)}
-                  selected={candidate.id === selectedId}
+                  selected={candidate.id === selectedCandidate?.id}
                   recommended={candidate.id === run.recommended_candidate_id}
                   finalized={run.status === 'ready_for_manual_publish' && candidate.id === run.selected_candidate_id}
-                  onSelect={() => {
-                    setSelectedId(candidate.id)
-                    setEditedBody(candidate.payload.body)
-                  }}
+                  onSelect={() => setSelectedId(candidate.id)}
                 />
               ))}
             </div>
           )}
         </>
       )}
-      {canReview && (
-        <Card className="sticky bottom-4 z-20 mt-6 border-brand-100 p-5 shadow-lift">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-            <div>
-              <p className="flex items-center gap-2 font-bold text-graphite">
-                <MessageSquareText className="h-5 w-5 text-brand-600" />
-                人工审核决策
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                当前选择：
-                {selectedCandidate?.payload.recommended_title || '请选择候选'}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="danger" onClick={() => submitDecision('rejected')} loading={reviewMutation.isPending}>
-                <XCircle className="h-4 w-4" />
-                全部拒绝
-              </Button>
-              <Button variant="secondary" onClick={() => setReviewMode('changes')}>
-                <RotateCcw className="h-4 w-4" />
-                要求修改
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setReviewMode('edit')
-                  setEditedBody(selectedCandidate?.payload.body || '')
-                }}
-              >
-                <Sparkles className="h-4 w-4" />
-                编辑后批准
-              </Button>
-              <Button disabled={!selectedId || complianceMap.get(selectedCandidate?.content_version_id || '')?.has_blockers} onClick={() => submitDecision('approved')} loading={reviewMutation.isPending}>
-                <CheckCircle2 className="h-4 w-4" />
-                批准选中稿
-              </Button>
-            </div>
-          </div>
-          {reviewMode === 'changes' && (
-            <div className="mt-5 border-t border-slate-100 pt-5">
-              <TextAreaField label="定向修改要求" example="保留科技美学角度，但开头更直接；不要增加任何新的健康功能描述。" value={changeRequest} onChange={(event) => setChangeRequest(event.target.value)} />
-              <div className="mt-3 flex justify-end">
-                <Button disabled={!changeRequest.trim()} loading={reviewMutation.isPending} onClick={() => submitDecision('request_changes')}>
-                  提交修改要求
-                </Button>
-              </div>
-            </div>
-          )}
-          {reviewMode === 'edit' && (
-            <div className="mt-5 border-t border-slate-100 pt-5">
-              <Callout title="人工编辑也会重新检查">系统会创建新的 Content Version，并重新执行 Compliance 和 Scoring，不会覆盖原稿。</Callout>
-              <div className="mt-4">
-                <TextAreaField label="编辑正文" example="保留事实边界，用更自然的品牌口吻调整正文。" value={editedBody} onChange={(event) => setEditedBody(event.target.value)} />
-              </div>
-              <div className="mt-3 flex justify-end">
-                <Button disabled={!editedBody.trim()} loading={reviewMutation.isPending} onClick={() => submitDecision('approved_with_edit')}>
-                  保存新版本并重新检查
-                </Button>
-              </div>
-            </div>
-          )}
-          {reviewError && (
-            <div className="mt-4 flex gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-              <AlertTriangle className="h-4 w-4" />
-              {reviewError}
-            </div>
-          )}
-        </Card>
+      {canReview && selectedCandidate && (
+        <ReviewDecisionPanel key={selectedCandidate.content_version_id} runId={runId} candidate={selectedCandidate} compliance={complianceMap.get(selectedCandidate.content_version_id)} />
       )}
       {run.status === 'waiting_human' && !canReview && (
         <div className="mt-6">

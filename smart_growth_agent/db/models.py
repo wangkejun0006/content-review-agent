@@ -522,6 +522,8 @@ class HumanReview(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     decision: Mapped[str] = mapped_column(String(50), nullable=False)
     selected_candidate_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     content_version_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    result_version_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(20), nullable=True)
     idempotency_key: Mapped[str] = mapped_column(String(200), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
 

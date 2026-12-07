@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from smart_growth_agent.domain.enums import ReviewDecision
 from smart_growth_agent.schemas.phase2 import WriterOutput
@@ -14,11 +15,21 @@ class HumanReviewCreate(BaseModel):
 
     decision: ReviewDecision
     selected_candidate_id: uuid.UUID | None = None
+    selected_content_version_id: uuid.UUID | None = None
+    selection_reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ] | None = None
     edited_content: WriterOutput | None = None
     change_request: str | None = Field(default=None, min_length=1, max_length=4000)
 
     @model_validator(mode="after")
     def validate_decision_payload(self) -> HumanReviewCreate:
+        if self.selected_content_version_id and not self.selected_candidate_id:
+            raise ValueError("selected_content_version_id requires a selected candidate")
+        if self.selection_reason and self.decision not in {
+            ReviewDecision.APPROVED, ReviewDecision.APPROVED_WITH_EDIT
+        }:
+            raise ValueError("selection_reason is only valid for approval decisions")
         if self.decision in {
             ReviewDecision.APPROVED,
             ReviewDecision.APPROVED_WITH_EDIT,
@@ -45,3 +56,32 @@ class HumanReviewRead(BaseModel):
     idempotency_key: str
     payload: dict
     created_at: datetime
+
+
+class ReviewCompliance(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    has_blockers: bool
+    semantic_pass: bool
+    summary: str
+
+
+class ReviewVersion(BaseModel):
+    id: uuid.UUID
+    version: int
+    title: str
+    body: str
+    compliance: ReviewCompliance | None
+
+
+class ReviewHistoryEntry(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    decision: str
+    selected_candidate_id: uuid.UUID | None
+    route_key: str | None
+    selection_reason: str | None
+    change_request: str | None
+    outcome: Literal["approved", "rechecked", "blocked", "rejected"] | None
+    source_version: ReviewVersion | None
+    result_version: ReviewVersion | None

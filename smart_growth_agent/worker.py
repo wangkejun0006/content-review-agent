@@ -19,6 +19,7 @@ from smart_growth_agent.db.models import (
     FeedbackRun,
     FeedbackRunRegistrySnapshot,
     GrowthRun,
+    HumanReview,
     Job,
     RunRegistrySnapshot,
 )
@@ -27,6 +28,7 @@ from smart_growth_agent.domain.enums import (
     FeedbackRunStatus,
     JobStatus,
     JobType,
+    ReviewDecision,
     RunStatus,
 )
 from smart_growth_agent.graph.feedback_graph import build_feedback_graph
@@ -193,6 +195,32 @@ class Worker:
                 persisted_job.status = JobStatus.SUCCEEDED
             else:
                 raise RuntimeError("growth graph ended at an unsupported gate")
+            if resume is not None:
+                review = await session.scalar(
+                    select(HumanReview).where(
+                        HumanReview.id == uuid.UUID(resume["review_id"]),
+                        HumanReview.brand_id == job.brand_id,
+                        HumanReview.run_id == run_id,
+                    )
+                )
+                if review is None:
+                    raise RuntimeError("completed review is missing")
+                if review.decision == ReviewDecision.REJECTED:
+                    review.outcome = "rejected"
+                elif review.decision == ReviewDecision.APPROVED:
+                    review.outcome = "approved"
+                    review.result_version_id = review.content_version_id
+                else:
+                    # The graph may rewrite several times before returning for review.
+                    review.result_version_id = result["reviewed_version_ids"][
+                        review.selected_candidate_id
+                    ]
+                    if review.decision == ReviewDecision.REQUEST_CHANGES:
+                        review.outcome = "rechecked"
+                    elif run.status == RunStatus.READY_FOR_MANUAL_PUBLISH:
+                        review.outcome = "approved"
+                    else:
+                        review.outcome = "blocked"
             persisted_job.lease_until = None
 
     async def _execute_feedback_run(self, job: Job) -> None:

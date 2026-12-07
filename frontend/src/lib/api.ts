@@ -1,4 +1,5 @@
 import type { CampaignBrief, AgentLLMBinding, AttributionEvidence, AuditEventPage, ClaimCoverage, CommerceSnapshot, ComplianceReport, ContentCandidate, GrowthRun, EvidenceDocument, EvidenceImportDraft, FeedbackRecommendation, FeedbackRun, ManagedUser, MetricSnapshot, LLMConfigurationStatus, LLMProviderConfig, LLMUsageReport, LoginContext, OperationalJob, OperationsStatus, Publication, ProductImportDraft, ProductMedia, PlatformRuleImportDraft, RegistryItem, RegistryItemDetail, RegistryRevision, Role, RunContext, ScoreReport, StrategyPlan, TokenResponse } from '../types'
+import type { ReviewHistoryEntry } from '../types'
 
 const TOKEN_KEY = 'smart-growth-token'
 const AUTH_NOTICE_KEY = 'smart-growth-auth-notice'
@@ -53,6 +54,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  demoContext: () => request<{ enabled: boolean; mode: string }>('/v1/auth/demo-context'),
   loginContext: () => request<LoginContext>('/v1/auth/login-context'),
   login: (email: string, password: string, brandId: string) =>
     request<TokenResponse>('/v1/auth/token', {
@@ -171,6 +173,7 @@ export const api = {
   getStrategy: (runId: string) => request<StrategyPlan>(`/v1/growth-runs/${runId}/strategy`),
   getCompliance: (runId: string) => request<ComplianceReport[]>(`/v1/growth-runs/${runId}/compliance-reports`),
   getScores: (runId: string) => request<ScoreReport[]>(`/v1/growth-runs/${runId}/score-reports`),
+  getReviews: (runId: string) => request<ReviewHistoryEntry[]>(`/v1/growth-runs/${runId}/reviews`),
   submitReview: (runId: string, payload: Record<string, unknown>) =>
     request(`/v1/growth-runs/${runId}/reviews`, {
       method: 'POST',

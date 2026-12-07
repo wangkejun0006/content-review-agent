@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import select
@@ -9,6 +11,7 @@ from smart_growth_agent.db.models import (
     ComplianceReport,
     ContentCandidate,
     ContentVersion,
+    HumanReview,
     Job,
     RunContextPackage,
     ScoreReport,
@@ -22,7 +25,7 @@ from smart_growth_agent.domain.enums import (
     ReviewDecision,
     RunStatus,
 )
-from smart_growth_agent.domain.errors import ValidationError
+from smart_growth_agent.domain.errors import ConflictError, NotFoundError, ValidationError
 from smart_growth_agent.graph.growth_graph import build_growth_graph
 from smart_growth_agent.graph.runtime import GrowthRuntimeContext
 from smart_growth_agent.llm.fake import DevelopmentFakeLLMGateway
@@ -283,7 +286,55 @@ async def test_worker_completes_phase2_with_three_idempotent_candidates(session_
         )
         assert selected_version is not None
         edited_payload = dict(selected_version.payload)
+        history = await ReviewService(session).history(brand_id=brand_id, run_id=run_id)
+        assert len(history) == 1  # The blocked direct approval was refused before submission.
+        change = history[0]
+        assert change.outcome == "rechecked"
+        assert change.source_version.version == 2
+        assert change.result_version.version == 3
+        assert change.result_version.compliance.has_blockers is False
+        assert change.change_request == "保留科技美学角度，但让开头更直接。"
     assert len(fake_llm.calls) == 26
+
+    # Editing creates a new version. Its compliance result can withhold approval.
+    blocked_edit = WriterOutput.model_validate({**edited_payload, "body": "治疗效果明显。"})
+    async with session_factory() as session:
+        await ReviewService(session).submit(
+            brand_id=brand_id,
+            run_id=run_id,
+            data=HumanReviewCreate(
+                decision=ReviewDecision.APPROVED_WITH_EDIT,
+                selected_candidate_id=alternative_candidate_id,
+                selected_content_version_id=selected_version.id,
+                selection_reason="复核这份人工修改稿。",
+                edited_content=blocked_edit,
+            ),
+            reviewer_id=user_id,
+            idempotency_key="edit-still-blocked",
+        )
+    blocked_resume = await JobRepository(session_factory).claim_next(
+        worker_id="test-blocked-edit", lease_seconds=60
+    )
+    assert blocked_resume is not None
+    await worker.execute(blocked_resume)
+    async with session_factory() as session:
+        blocked = (await ReviewService(session).history(brand_id=brand_id, run_id=run_id))[-1]
+        assert blocked.outcome == "blocked"
+        assert blocked.result_version.version == 4
+        assert blocked.result_version.compliance.has_blockers
+    with pytest.raises(ConflictError, match="version changed"):
+        async with session_factory() as session:
+            await ReviewService(session).submit(
+                brand_id=brand_id,
+                run_id=run_id,
+                data=HumanReviewCreate(
+                    decision=ReviewDecision.APPROVED,
+                    selected_candidate_id=alternative_candidate_id,
+                    selected_content_version_id=selected_version.id,
+                ),
+                reviewer_id=user_id,
+                idempotency_key="stale-review-version",
+            )
 
     edited_payload["title_options"] = ["人工标题一", "人工标题二", "人工标题三"]
     edited_payload["recommended_title"] = "人工标题一"
@@ -296,6 +347,7 @@ async def test_worker_completes_phase2_with_three_idempotent_candidates(session_
                 decision=ReviewDecision.APPROVED_WITH_EDIT,
                 selected_candidate_id=alternative_candidate_id,
                 edited_content=edited_content,
+                selection_reason="标题与虚构资料的用途一致。",
             ),
             reviewer_id=user_id,
             idempotency_key="approve-human-edit",
@@ -313,13 +365,20 @@ async def test_worker_completes_phase2_with_three_idempotent_candidates(session_
         assert persisted_run.status == RunStatus.READY_FOR_MANUAL_PUBLISH
         assert persisted_run.gate_status == "ready_for_manual_publish"
         assert persisted_job.status == JobStatus.SUCCEEDED
-        assert selected.current_version == 4
+        assert selected.current_version == 5
         assert persisted_run.recommended_candidate_id == change_candidate_id
         assert persisted_run.selected_candidate_id == alternative_candidate_id
-        assert len(list(await session.scalars(select(ContentVersion)))) == 10
-        assert len(list(await session.scalars(select(ComplianceReport)))) == 10
-        assert len(list(await session.scalars(select(ScoreReport)))) == 7
-    assert len(fake_llm.calls) == 28
+        assert len(list(await session.scalars(select(ContentVersion)))) == 11
+        assert len(list(await session.scalars(select(ComplianceReport)))) == 11
+        assert len(list(await session.scalars(select(ScoreReport)))) == 8
+        history = await ReviewService(session).history(brand_id=brand_id, run_id=run_id)
+        assert [event.outcome for event in history] == ["rechecked", "blocked", "approved"]
+        assert history[0].result_version == change.result_version
+        assert history[-1].source_version.id == blocked.result_version.id
+        assert history[-1].result_version.version == 5
+        assert history[-1].result_version.title == "人工标题一"
+        assert history[-1].selection_reason == "标题与虚构资料的用途一致。"
+    assert len(fake_llm.calls) == 30
 
     async with session_factory() as session:
         repeated = await ReviewService(session).submit(
@@ -329,11 +388,43 @@ async def test_worker_completes_phase2_with_three_idempotent_candidates(session_
                 decision=ReviewDecision.APPROVED_WITH_EDIT,
                 selected_candidate_id=alternative_candidate_id,
                 edited_content=edited_content,
+                selection_reason="标题与虚构资料的用途一致。",
             ),
             reviewer_id=user_id,
             idempotency_key="approve-human-edit",
         )
     assert repeated.id == edit_review.id
+
+    # Older requests have no selection_reason or resulting version. Their original
+    # serialized payload must still match a retry after upgrading the database.
+    async with session_factory() as session, session.begin():
+        legacy = HumanReview(
+            brand_id=brand_id, run_id=run_id, reviewer_id=user_id, decision="approved",
+            selected_candidate_id=alternative_candidate_id, content_version_id=selected_version.id,
+            idempotency_key="legacy-approval-key",
+            payload={
+                "decision": "approved", "selected_candidate_id": str(alternative_candidate_id),
+                "change_request": None, "edited_content": None,
+            },
+        )
+        session.add(legacy)
+    async with session_factory() as session:
+        legacy_retry = await ReviewService(session).submit(
+            brand_id=brand_id, run_id=run_id, reviewer_id=user_id,
+            data=HumanReviewCreate(
+                decision=ReviewDecision.APPROVED, selected_candidate_id=alternative_candidate_id
+            ),
+            idempotency_key="legacy-approval-key",
+        )
+        assert legacy_retry.id == legacy.id
+        history = await ReviewService(session).history(brand_id=brand_id, run_id=run_id)
+        legacy_entry = next(entry for entry in history if entry.id == legacy.id)
+        assert legacy_entry.source_version.id == selected_version.id
+        assert legacy_entry.selection_reason is None
+        assert legacy_entry.result_version is None
+        assert legacy_entry.outcome is None
+        with pytest.raises(NotFoundError):
+            await ReviewService(session).history(brand_id=uuid.uuid4(), run_id=run_id)
 
     async with session_factory() as session:
         first_version_id = await session.scalar(

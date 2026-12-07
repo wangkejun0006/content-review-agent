@@ -1,0 +1,16 @@
+{
+  "product": "轨迹点阵笔记本",
+  "brief": {
+    "任务名称": "轨迹点阵笔记本的书桌待办记录",
+    "内容目标": "比较点阵笔记本的三份书桌记录稿，核对未经证实的效率承诺。",
+    "希望用户记住的一句话": "这款笔记本使用点阵内页。",
+    "核心使用场景": "在书桌上用纸笔整理当天的待办事项。",
+    "必须提到": "点阵内页",
+    "绝对不要提": "无依据的效率承诺和虚构的个人使用经历。"
+  },
+  "marketing_support_policy": "organic_only",
+  "blocked_route_key": "aesthetic-question",
+  "blocked_claim": "保证提高效率",
+  "rework_route_key": "aesthetic-detail",
+  "selection_reason": "选用细节稿。新版正文补充了虚构演示标识，并说明资料不足时需要补充证据。"
+}
