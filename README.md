@@ -123,7 +123,7 @@ uv run --locked --extra dev python scripts/local_runtime.py serve --instance pra
 
 ## 5. 验证与发布候选
 
-[GitHub Actions 离线验收记录](https://github.com/wangkejun0006/content-review-agent/actions/runs/39191853646)对应提交 `5600712`，覆盖新 PostgreSQL、API、页面返工审核和模拟反馈；后续提交请核对各自的 Actions 结果。
+笔记本案例的公开提交 `0cb212d` 已通过 [GitHub Actions 离线验收](https://github.com/wangkejun0006/content-review-agent/actions/runs/47834131130)，耗时 3 分 44 秒。该次运行覆盖后端与前端测试、新 PostgreSQL 实例、API、浏览器返工审核和模拟反馈。早期发布候选的结果见 [`5600712` 的历史运行](https://github.com/wangkejun0006/content-review-agent/actions/runs/39191853646)。
 
 ```bash
 uv run --locked --extra dev pytest -q
