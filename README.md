@@ -4,7 +4,7 @@ Paper Orbit 帮助编辑和审核员比较候选稿、找出缺少证据的表�
 
 **虚构案例 · 离线运行**　编辑为轨迹点阵笔记本创建书桌记录任务。审核员从三稿中找出含“保证提高效率80%”的阻断稿，退回另一份细节稿补充演示标识，再对照两版正文，填写选稿理由并批准新版。
 
-[查看样例](#虚构文具案例) · [本地运行](#本地运行) · [验证报告](docs/NOTEBOOK_REVIEW_VALIDATION.md)
+[查看样例](#虚构文具案例) · [查看阻断稿截图](docs/images/notebook-review-blocked.png) · [本地运行](#本地运行) · [验证报告](docs/NOTEBOOK_REVIEW_VALIDATION.md)
 
 ![轨迹点阵笔记本的审核记录，含返工前后正文、选稿理由与获批版本](docs/images/notebook-review-history.png)
 
