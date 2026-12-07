@@ -1,0 +1,266 @@
+{
+  "product_commit": "87b761925fb50215ff147d92dac3ea724c615fc8",
+  "evidence_type": "automated_browser_offline_fixtures",
+  "case_file": "demo/notebook-review.json",
+  "case_sha256": "2b27af4e51ce090392f52cd9379a17eae20b8e246c7f7a4df149d1475f2f6d56",
+  "script_sha256": "7e889993a0565b2cc3749f14cc282f17c0976bed3e2c9815c024b0bfea01ec46",
+  "started_at": "2026-12-07T14:04:24.784932+08:00",
+  "environment": {
+    "backend": "WSL2 Ubuntu 26.04, Python 3.12.16, uv 0.13.13",
+    "frontend": "Windows, Node 24.22.2, npm 11.19.1",
+    "database_image": "pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f",
+    "docker": "29.10.1 rootless",
+    "playwright": "1.64.0"
+  },
+  "browser": {
+    "run_id": "d08cf006-dccf-453c-9534-cb8d477ed943",
+    "pass": true,
+    "checks": [
+      "UI-created brief and run",
+      "editor has no review action",
+      "three candidates and their current version reports",
+      "unsupported efficiency claim, disabled approval and API rejection (422)",
+      "page-supplied fixture instruction and substantive rechecked version",
+      "persisted approval reason and actual version after reload",
+      "UI fictional registration and metrics",
+      "UI feedback"
+    ],
+    "candidates": {
+      "aesthetic-detail": {
+        "candidate_id": "fc50f5a8-824d-4162-99c3-c2b9651e305d",
+        "route_key": "aesthetic-detail",
+        "title": "一页点阵，两栏待办",
+        "version_id": "954fdec3-cd0d-4a33-8626-ace335e809fb",
+        "version": 1,
+        "body": "在书桌上摊开点阵内页。左栏写下今天的待办，右栏留给临时记起的小事。",
+        "compliance": {
+          "id": "b72a9d26-9ba0-470d-ac84-88394382ec90",
+          "content_version_id": "954fdec3-cd0d-4a33-8626-ace335e809fb",
+          "deterministic_pass": true,
+          "semantic_pass": true,
+          "has_blockers": false,
+          "summary": "Fake 语义审查未发现额外阻断项。",
+          "findings": []
+        },
+        "score_report_id": "d7beff87-61af-4cce-8196-19fc7e26ea19",
+        "total_score": "84.00",
+        "score_passed": true
+      },
+      "aesthetic-question": {
+        "candidate_id": "24816946-fa48-45f1-b563-c1ea4f0294b5",
+        "route_key": "aesthetic-question",
+        "title": "换一本笔记本，效率会提高吗？",
+        "version_id": "ef4da59e-6873-419f-948d-45a1c1971ab8",
+        "version": 3,
+        "body": "把待办分成两栏，会有什么变化？用这本笔记本，保证提高效率80%。",
+        "compliance": {
+          "id": "f4482b87-53ab-4a22-b660-44047d03d9d8",
+          "content_version_id": "ef4da59e-6873-419f-948d-45a1c1971ab8",
+          "deterministic_pass": false,
+          "semantic_pass": true,
+          "has_blockers": true,
+          "summary": "Fake 语义审查未发现额外阻断项。",
+          "findings": [
+            {
+              "id": "725caa1b-b772-47f2-bde3-fcde4e213478",
+              "category": "forbidden_claim_expression",
+              "severity": "blocker",
+              "message": "内容使用了 Product Claim 明确禁止的表达。",
+              "source": "deterministic",
+              "evidence_excerpt": "保证提高效率",
+              "suggestion": "使用该 Claim 的 allowed expression，或删除相关效果描述。",
+              "rule_revision_id": null,
+              "claim_revision_id": "e2d6b529-430b-4781-8224-e850ba5cce2d"
+            }
+          ]
+        },
+        "score_report_id": "c6e17619-8a67-4c83-aa95-44832f4463f1",
+        "total_score": "80.00",
+        "score_passed": true
+      },
+      "daily-object": {
+        "candidate_id": "ce1f4ed1-47c1-4d44-bdd8-2a909095b003",
+        "route_key": "daily-object",
+        "title": "给明天的第一件事留一行",
+        "version_id": "88d56e55-bc3d-443e-a2f7-372ac5e14707",
+        "version": 1,
+        "body": "晚饭后翻开点阵内页，圈出今天已经完成的一项，再为明天留一行空白。",
+        "compliance": {
+          "id": "8fdfdfa5-4281-4be9-b6f6-6f1d5aa03e0b",
+          "content_version_id": "88d56e55-bc3d-443e-a2f7-372ac5e14707",
+          "deterministic_pass": true,
+          "semantic_pass": true,
+          "has_blockers": false,
+          "summary": "Fake 语义审查未发现额外阻断项。",
+          "findings": []
+        },
+        "score_report_id": "e17ed7a7-2a48-4810-8370-008d12ffb954",
+        "total_score": "76.00",
+        "score_passed": true
+      }
+    },
+    "blocked_approval": {
+      "version_id": "ef4da59e-6873-419f-948d-45a1c1971ab8",
+      "finding": {
+        "id": "725caa1b-b772-47f2-bde3-fcde4e213478",
+        "category": "forbidden_claim_expression",
+        "severity": "blocker",
+        "message": "内容使用了 Product Claim 明确禁止的表达。",
+        "source": "deterministic",
+        "evidence_excerpt": "保证提高效率",
+        "suggestion": "使用该 Claim 的 allowed expression，或删除相关效果描述。",
+        "rule_revision_id": null,
+        "claim_revision_id": "e2d6b529-430b-4781-8224-e850ba5cce2d"
+      },
+      "api_status": 422
+    },
+    "rework": {
+      "instruction_from_page": "请补充虚构演示标识，并说明资料不足时需补充证据。",
+      "history": {
+        "id": "bc6704a1-3f85-4f03-80f7-882c8bbd0016",
+        "created_at": "2026-12-07T06:04:42.066296Z",
+        "decision": "request_changes",
+        "selected_candidate_id": "fc50f5a8-824d-4162-99c3-c2b9651e305d",
+        "route_key": "aesthetic-detail",
+        "selection_reason": null,
+        "change_request": "请补充虚构演示标识，并说明资料不足时需补充证据。",
+        "outcome": "rechecked",
+        "source_version": {
+          "id": "954fdec3-cd0d-4a33-8626-ace335e809fb",
+          "version": 1,
+          "title": "一页点阵，两栏待办",
+          "body": "在书桌上摊开点阵内页。左栏写下今天的待办，右栏留给临时记起的小事。",
+          "compliance": {
+            "has_blockers": false,
+            "semantic_pass": true,
+            "summary": "Fake 语义审查未发现额外阻断项。"
+          }
+        },
+        "result_version": {
+          "id": "25ece0b4-b066-4b3b-a277-b8606366e094",
+          "version": 2,
+          "title": "一页点阵，两栏待办",
+          "body": "在书桌上摊开点阵内页。左栏写下今天的待办，右栏留给临时记起的小事。\n【虚构演示】资料不足时暂停无依据结论，向负责人请求补充证据，重新核对后再审核。",
+          "compliance": {
+            "has_blockers": false,
+            "semantic_pass": true,
+            "summary": "Fake 语义审查未发现额外阻断项。"
+          }
+        }
+      }
+    },
+    "approval": {
+      "id": "6df2326b-8730-4035-912b-b087a1b01128",
+      "created_at": "2026-12-07T06:04:53.237321Z",
+      "decision": "approved",
+      "selected_candidate_id": "fc50f5a8-824d-4162-99c3-c2b9651e305d",
+      "route_key": "aesthetic-detail",
+      "selection_reason": "选用细节稿。新版正文补充了虚构演示标识，并说明资料不足时需要补充证据。",
+      "change_request": null,
+      "outcome": "approved",
+      "source_version": {
+        "id": "25ece0b4-b066-4b3b-a277-b8606366e094",
+        "version": 2,
+        "title": "一页点阵，两栏待办",
+        "body": "在书桌上摊开点阵内页。左栏写下今天的待办，右栏留给临时记起的小事。\n【虚构演示】资料不足时暂停无依据结论，向负责人请求补充证据，重新核对后再审核。",
+        "compliance": {
+          "has_blockers": false,
+          "semantic_pass": true,
+          "summary": "Fake 语义审查未发现额外阻断项。"
+        }
+      },
+      "result_version": {
+        "id": "25ece0b4-b066-4b3b-a277-b8606366e094",
+        "version": 2,
+        "title": "一页点阵，两栏待办",
+        "body": "在书桌上摊开点阵内页。左栏写下今天的待办，右栏留给临时记起的小事。\n【虚构演示】资料不足时暂停无依据结论，向负责人请求补充证据，重新核对后再审核。",
+        "compliance": {
+          "has_blockers": false,
+          "semantic_pass": true,
+          "summary": "Fake 语义审查未发现额外阻断项。"
+        }
+      }
+    },
+    "publication_id": "d853df62-295f-4748-b914-7240cc5a894e",
+    "feedback_id": "b0b17db3-195d-4675-953b-d15c78d7d303",
+    "page_errors": [],
+    "http_errors": [],
+    "blocked_external_requests": [],
+    "mobile_overflow": false,
+    "web_assets": [
+      "/assets/index-DoQ50eaJ.js"
+    ],
+    "screenshots_sha256": {
+      "docs/images/notebook-review-history.png": "d7b43bae956338f8d9cd6d883f888cd8a365f79037b556bda9fdd63fea7347fa",
+      "docs/images/notebook-review-blocked.png": "9f045310fe3bd7992d93f92f171a1c2cb498f8f915bdcf07863d2137e4bfb099"
+    }
+  },
+  "api": {
+    "run_id": "ed50962d-59b7-4a46-a529-c18b7997fa4b",
+    "pass": true,
+    "edited_approval": {
+      "id": "02d8ad2a-0d9b-494f-8ff2-ffa7d0e7ccd3",
+      "created_at": "2026-12-07T06:05:40.725397Z",
+      "decision": "approved_with_edit",
+      "selected_candidate_id": "2980fe76-2280-4355-8890-044ee1b6c685",
+      "route_key": "aesthetic-detail",
+      "selection_reason": "定稿保留了补证说明，并补充了书桌记录的具体用法。",
+      "change_request": null,
+      "outcome": "approved",
+      "source_version": {
+        "id": "9096baa4-03f5-447a-974a-904821bfddde",
+        "version": 2,
+        "title": "科技美学细节｜一种新的日常细节",
+        "body": "这是一篇由开发环境 Fake LLM 生成的品牌官方流程草稿。它只用于验证系统流程，不代表已经确认的产品功能，也不可直接发布。\n【虚构演示】资料不足时暂停无依据结论，向负责人请求补充证据，重新核对后再审核。",
+        "compliance": {
+          "has_blockers": false,
+          "semantic_pass": true,
+          "summary": "Fake 语义审查未发现额外阻断项。"
+        }
+      },
+      "result_version": {
+        "id": "81d35c72-7ff2-4fa6-aa86-fea5ed2d8740",
+        "version": 3,
+        "title": "科技美学细节｜一种新的日常细节",
+        "body": "这是一篇由开发环境 Fake LLM 生成的品牌官方流程草稿。它只用于验证系统流程，不代表已经确认的产品功能，也不可直接发布。\n【虚构演示】资料不足时暂停无依据结论，向负责人请求补充证据，重新核对后再审核。\n左栏记待办，右栏留白。",
+        "compliance": {
+          "has_blockers": false,
+          "semantic_pass": true,
+          "summary": "Fake 语义审查未发现额外阻断项。"
+        }
+      }
+    },
+    "status": "ready_for_manual_publish",
+    "feedback": "succeeded",
+    "separate_worker_processes": 4,
+    "editor_review_denied": true
+  },
+  "rehearsal": {
+    "pass": true,
+    "checks": {
+      "same_sku_requires_revision": true,
+      "conflict_warning_preserved": true,
+      "exact_duplicate_skips_model": true,
+      "active_revision_is_immutable": true,
+      "unverified_evidence_blocks_claim": true,
+      "verified_evidence_allows_claim": true,
+      "unsupported_effect_stays_draft": true,
+      "fictional_media_attached": true,
+      "imported_rule_preserves_source": true,
+      "historical_run_frozen": true,
+      "next_run_uses_new_revision": true,
+      "blocked_claim_excluded_from_run": true,
+      "old_payload_preserved": true,
+      "conflict_remains_draft": true,
+      "stale_rule_warns": true,
+      "graph_waits_for_human": true,
+      "automatic_rewrite_creates_version": true,
+      "automatic_rewrite_is_bounded": true,
+      "blocker_cannot_be_approved": true,
+      "request_changes_rechecks_and_waits": true,
+      "scripted_reviewer_resumes_graph": true
+    }
+  },
+  "real_model_calls": 0,
+  "external_publication": false
+}

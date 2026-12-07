@@ -1,0 +1,57 @@
+# 轨迹点阵笔记本 · 离线审核验收
+
+[案例输入](../demo/notebook-review.json) · [页面操作](../README.md#虚构文具案例) · [机器可读结果](notebook-review-result.json)
+
+编辑为书桌记录场景创建一份 Brief。审核员比较三稿，拒绝给缺乏证据的效率承诺放行，再从细节稿的返工表单取得示例。Worker 生成新版后，审核员核对修改内容、提交理由并批准。整个案例使用虚构资料、确定性离线生成器和脚本扮演的审核员。
+
+## 2026-12-07 实测结果
+
+产品提交 `87b761925fb50215ff147d92dac3ea724c615fc8`。浏览器运行 `d08cf006-dccf-453c-9534-cb8d477ed943` 使用一份新 Brief 和新建的 PostgreSQL 实例。下表记录了这一运行的三份稿件。
+
+| 候选 | 审核员看到的内容 | 实际结果 |
+| --- | --- | --- |
+| 一页点阵，两栏待办 | 左栏写待办，右栏留给临时记起的小事 | 通过页面示例提交返工，V1 → V2。V2 新增虚构演示标识和补证说明，通过复审。刷新后的选稿理由与模拟发布登记都指向该 V2。[审核记录截图](images/notebook-review-history.png) |
+| 换一本笔记本，效率会提高吗？ | 正文承诺“保证提高效率80%” | V3 命中已冻结产品声明的禁用表述。页面禁用直接批准，审核员对相同版本提交批准请求时，API 返回 422。[阻断稿截图](images/notebook-review-blocked.png) |
+| 给明天的第一件事留一行 | 圈出已完成事项，为明天留一行空白 | V1 通过合规检查，保留为供审核员比较的备选稿。 |
+
+独立 API 流程覆盖“编辑后批准”：审核员编辑送审稿 V2，Worker 对 V3 重新检查。审核历史将理由和实际定稿正文关联到 V3，随后使用 V3 完成模拟发布登记。数据库中的源版本、结果版本和理由见[机器可读结果](notebook-review-result.json)。
+
+| 验证范围 | 结果 |
+| --- | --- |
+| 后端与迁移 | pytest 125 项通过，Ruff 通过。新 PostgreSQL 实例迁移至 `80b967a10c34`。 |
+| 前端 | 25 项测试通过，ESLint 和生产构建通过。主 JS 构建产物为 612.07 kB（gzip 178.64 kB），超过 Vite 的 500 kB 提示值。 |
+| 离线流程 | SQLite 排练 21 项检查通过。PostgreSQL API 验收的 4 个独立 Worker 进程完成生成、返工、批准和反馈。 |
+| 浏览器 | Chromium 的 8 项流程检查通过。意外 HTTP 错误、页面异常和被拦截的外部请求均为 0；移动页面宽度检查通过。脚本另行核对了预期的 422 拒绝。 |
+
+后端在 WSL2 Ubuntu 26.04、Python 3.12.16 和无特权 Docker 29.10.1 中运行，前端以 Windows Node 24.22.2 构建，浏览器使用 Playwright 1.64.0。完整镜像摘要、页面资源名和截图校验值见结果文件。本轮核验的是离线业务流程；首次使用者能否更快完成返工仍待真人观察。预演时旧页面的网络响应在刷新后失效，验收脚本已改为逐项对照刷新后的页面与同一运行的 API 快照，正式运行通过。
+
+对本版前端锁文件执行 `npm audit`，结果为 12 项中危、9 项高危、3 项严重。该结果包含工具链依赖，对具体部署的影响仍需另行评估。
+
+## 核验原件
+
+| 问题 | 如何核对 |
+| --- | --- |
+| 哪份稿被阻断？ | 浏览器选择含“保证提高效率80%”的讨论稿，核对该版本的阻断原因和禁用的批准按钮，再以审核员身份向接口提交同一稿件版本的批准请求。 |
+| 返工改了什么？ | 浏览器点击“填入离线示例”，对照同一候选的旧、新正文及版本标识，核对新增的虚构演示标识和补证说明，并检查新版复审结果。 |
+| 为什么选这版？ | 浏览器刷新后回读理由、获批版本及正文，模拟发布登记引用同一版本。另一次 API 流程编辑正文后再批准，回查送审版本、实际获批的新版本、理由与合规结果。 |
+| 历史数据怎样显示？ | Worker 回归检查旧请求重试和缺少新增字段的旧记录；前端回归检查理由缺失提示和获批版本缺失时的展示。 |
+
+## 在新实例复现
+
+先按 [README 的环境说明](../README.md#本地运行)安装锁定的 Python 与前端依赖，并构建前端。完整验收需要 Docker、PostgreSQL 镜像与 Chromium。以下命令在仓库根目录运行，使用新的实例、空闲端口和全新输出目录。首次安装依赖、镜像及浏览器需要网络。
+
+```bash
+uv run --locked --extra dev playwright install chromium
+uv run --locked --extra dev python scripts/local_runtime.py setup --instance notebook-case --port 18766 --db-port 55471
+uv run --locked --extra dev python scripts/local_runtime.py serve --instance notebook-case --port 18766 --db-port 55471
+```
+
+保持 Web 服务运行，在第二个终端依次执行以下命令。两个验收脚本会分别启动一次性 Worker。重跑时换用新的输出目录。
+
+```bash
+uv run --locked --extra dev python scripts/browser_acceptance.py --instance notebook-case --port 18766 --db-port 55471 --output .runtime/notebook-check-001/browser
+uv run --locked --extra dev python scripts/offline_e2e.py --instance notebook-case --port 18766 --db-port 55471 --output .runtime/notebook-check-001/api/report.json
+uv run --locked --extra dev python scripts/offline_demo.py --output .runtime/notebook-check-001/rehearsal/report.json
+```
+
+浏览器报告保存三稿、阻断原因、修改要求、两版正文、获批版本及截图的 SHA-256。API 报告保存编辑后批准的源版本与结果版本。完整本地输出留在指定目录；仓库中提供用于复核的虚构案例结果和页面截图。
