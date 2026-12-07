@@ -14,6 +14,16 @@
 | 换一本笔记本，效率会提高吗？ | 正文承诺“保证提高效率80%” | V3 命中已冻结产品声明的禁用表述。页面禁用直接批准，审核员对相同版本提交批准请求时，API 返回 422。[阻断稿截图](images/notebook-review-blocked.png) |
 | 给明天的第一件事留一行 | 圈出已完成事项，为明天留一行空白 | V1 通过合规检查，保留为供审核员比较的备选稿。 |
 
+### 从任务单到审核记录
+
+| 运营输入 | 系统怎样处理 | 本次案例怎样验收 |
+| --- | --- | --- |
+| 必须提到“点阵内页”。[任务单](../demo/notebook-review.json#L8) | 表单保存为 `required_points`，随 Brief 传入写稿环节。离线生成器按内容目标选用预设三稿。[表单字段](../frontend/src/pages/BriefsPage.tsx#L189) · [写稿输入](../smart_growth_agent/services/phase2.py#L361) · [预设稿选择](../smart_growth_agent/llm/fake.py#L293) | 细节稿 V1 写有“在书桌上摊开点阵内页”，获批 V2 保留这句。这里核验了字段传递与一次成稿符合性；单独改变必写项的效果尚待对照验证。[V1 正文](notebook-review-result.json#L35) · [获批 V2 正文](notebook-review-result.json#L176) |
+| 绝对不要提“无依据的效率承诺和虚构的个人使用经历”。[任务单](../demo/notebook-review.json#L9) | 表单保存为 `forbidden_points`。本次触发阻断的具体依据是冻结的产品声明，其禁用表述含“保证提高效率”。[表单字段](../frontend/src/pages/BriefsPage.tsx#L190) · [产品声明](../smart_growth_agent/demo_seed.py#L124) · [审核规则](../smart_growth_agent/services/compliance.py#L644) | 讨论稿 V3 写出“保证提高效率80%”。审核记录标出命中的原文，对同一版本提交批准请求返回 HTTP 422。这次阻断验证覆盖效率承诺。[讨论稿正文](notebook-review-result.json#L55) · [阻断记录与响应](notebook-review-result.json#L106-L115) |
+| 返工时，审核员从页面填入“请补充虚构演示标识，并说明资料不足时需补充证据。”[返工指令](notebook-review-result.json#L118) | 离线生成器识别这条固定指令，向同一候选稿追加演示标识与补证说明。[指令处理](../smart_growth_agent/llm/fake.py#L299) | 对照细节稿 V1、V2，可见新版保留原文并增加一段补证说明。审核员在选稿理由中引用这两处变化，批准的正是 V2。[返工前后正文](notebook-review-result.json#L128-L143) · [选稿理由与获批版本](notebook-review-result.json#L158-L176) |
+
+### 补充验证
+
 独立 API 流程覆盖“编辑后批准”：审核员编辑送审稿 V2，Worker 对 V3 重新检查。审核历史将理由和实际定稿正文关联到 V3，随后使用 V3 完成模拟发布登记。数据库中的源版本、结果版本和理由见[机器可读结果](notebook-review-result.json)。
 
 | 验证范围 | 结果 |
