@@ -4,7 +4,7 @@ Paper Orbit 帮助编辑和审核员比较候选稿、找出缺少证据的表�
 
 **虚构案例 · 离线运行**　编辑为轨迹点阵笔记本创建书桌记录任务。审核员从三稿中找出含“保证提高效率80%”的阻断稿，退回另一份细节稿补充演示标识，再对照两版正文，填写选稿理由并批准新版。
 
-[查看样例](#虚构文具案例) · [查看阻断稿截图](docs/images/notebook-review-blocked.png) · [本地运行](#本地运行) · [验证报告](docs/NOTEBOOK_REVIEW_VALIDATION.md)
+[查看任务单](demo/notebook-review.json) · [比较三稿与审核结果](docs/NOTEBOOK_REVIEW_VALIDATION.md#case-results) · [查看阻断稿截图](docs/images/notebook-review-blocked.png) · [本地运行](#本地运行) · [复跑浏览器案例](docs/NOTEBOOK_REVIEW_VALIDATION.md#在新实例复现)
 
 ![轨迹点阵笔记本的审核记录，含返工前后正文、选稿理由与获批版本](docs/images/notebook-review-history.png)
 
@@ -14,11 +14,14 @@ Paper Orbit 帮助编辑和审核员比较候选稿、找出缺少证据的表�
 
 ## 1. 环境与安装
 
-支持 Linux/WSL2，使用 Python 3.12、uv、Node 24/npm、Docker Engine。首次安装依赖和数据库镜像需要网络。复现首轮案例时，使用随本次交付的检出或同版本导出；从远端获取时，请核对[验证报告](docs/NOTEBOOK_REVIEW_VALIDATION.md)中的产品提交。
+支持 Linux/WSL2，使用 Python 3.12、uv、Node 24/npm、Docker Engine。首次安装依赖和数据库镜像需要网络。要复跑首屏的笔记本案例，在新目录克隆后检出公开版本 `0cb212d`。该版本同时包含运行代码、任务单、历史结果与两张截图，可在复跑后逐项对照。
+
+请先在浏览器中打开并保留[复跑说明](docs/NOTEBOOK_REVIEW_VALIDATION.md#在新实例复现)。下面的命令切换本地代码版本。运行结束后回到该说明，用新生成的 `browser/report.json` 核对三稿、返工和获批版本。
 
 ```bash
-git clone https://github.com/wangkejun0006/content-review-agent.git
+git clone --config core.autocrlf=false https://github.com/wangkejun0006/content-review-agent.git
 cd content-review-agent
+git switch --detach 0cb212dbed4a6f2af7c80932f508354a5ea30f1e
 ```
 
 后续命令均在仓库根目录执行。

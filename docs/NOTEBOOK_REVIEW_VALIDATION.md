@@ -4,9 +4,11 @@
 
 编辑为书桌记录场景创建一份 Brief。审核员比较三稿，拒绝给缺乏证据的效率承诺放行，再从细节稿的返工表单取得示例。Worker 生成新版后，审核员核对修改内容、提交理由并批准。整个案例使用虚构资料、确定性离线生成器和脚本扮演的审核员。
 
+<a id="case-results"></a>
+
 ## 2026-12-07 实测结果
 
-产品提交 `87b761925fb50215ff147d92dac3ea724c615fc8`。浏览器运行 `d08cf006-dccf-453c-9534-cb8d477ed943` 使用一份新 Brief 和新建的 PostgreSQL 实例。下表记录了这一运行的三份稿件。
+当时运行的产品代码为 `87b761925fb50215ff147d92dac3ea724c615fc8`。复跑请检出公开案例版本 `0cb212dbed4a6f2af7c80932f508354a5ea30f1e`，它在同一套代码上补齐了报告、结果和截图。浏览器运行 `d08cf006-dccf-453c-9534-cb8d477ed943` 使用一份新 Brief 和新建的 PostgreSQL 实例。下表记录了这一运行的三份稿件。
 
 | 候选 | 审核员看到的内容 | 实际结果 |
 | --- | --- | --- |
@@ -48,7 +50,7 @@
 
 ## 在新实例复现
 
-先按 [README 的环境说明](../README.md#本地运行)安装锁定的 Python 与前端依赖，并构建前端。完整验收需要 Docker、PostgreSQL 镜像与 Chromium。以下命令在仓库根目录运行，使用新的实例、空闲端口和全新输出目录。首次安装依赖、镜像及浏览器需要网络。
+先按 [README 的环境说明](../README.md#本地运行)安装锁定的 Python 与前端依赖，并构建前端。运行 `docker info` 确认能看到服务端信息后，再执行 setup。完整验收需要 Docker、PostgreSQL 镜像与 Chromium。以下命令在仓库根目录运行，使用新的实例、空闲端口和全新输出目录。首次安装依赖、镜像及浏览器需要网络。
 
 ```bash
 uv run --locked --extra dev playwright install chromium
@@ -56,12 +58,31 @@ uv run --locked --extra dev python scripts/local_runtime.py setup --instance not
 uv run --locked --extra dev python scripts/local_runtime.py serve --instance notebook-case --port 18766 --db-port 55471
 ```
 
-保持 Web 服务运行，在第二个终端依次执行以下命令。两个验收脚本会分别启动一次性 Worker。重跑时换用新的输出目录。
+保持 Web 服务运行，在第二个终端运行健康检查。看到 `{"status":"ok"}` 后，再执行后面的验收命令。浏览器与 API 脚本会分别启动一次性 Worker。重跑时换用新的输出目录。
 
 ```bash
+curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:18766/health/live
 uv run --locked --extra dev python scripts/browser_acceptance.py --instance notebook-case --port 18766 --db-port 55471 --output .runtime/notebook-check-001/browser
 uv run --locked --extra dev python scripts/offline_e2e.py --instance notebook-case --port 18766 --db-port 55471 --output .runtime/notebook-check-001/api/report.json
 uv run --locked --extra dev python scripts/offline_demo.py --output .runtime/notebook-check-001/rehearsal/report.json
 ```
 
 浏览器报告保存三稿、阻断原因、修改要求、两版正文、获批版本及截图的 SHA-256。API 报告保存编辑后批准的源版本与结果版本。完整本地输出留在指定目录；仓库中提供用于复核的虚构案例结果和页面截图。
+
+打开新生成的 `.runtime/notebook-check-001/browser/report.json`，用自己的 `run_id` 核对下面三项。每次运行都会分配新的稿件和版本 ID。
+
+| 对照项 | 本次运行应能查到的证据 |
+| --- | --- |
+| 三稿与阻断 | `candidates` 有三份不同正文。讨论稿含“保证提高效率80%”，其 `version_id` 与 `blocked_approval.version_id` 一致，`blocked_approval.api_status` 为 422。 |
+| 单稿返工 | `rework.history` 的细节稿从 V1 到 V2，新正文增加“【虚构演示】”和补证说明。复审结果在 `result_version.compliance`。 |
+| 选稿理由 | `approval.selection_reason` 解释为何选新版，`approval.result_version.id` 与返工记录的 `result_version.id` 相同。 |
+
+若要逐字节核对材料，README 的克隆命令会保留 Git 中的 LF 换行。两张公开 PNG 和任务单的 SHA-256 可直接与历史结果对照。公开浏览器脚本的 LF 文件 SHA-256 为 `c9bbdd92350e062e6317ea55d92ce0f6695d6859daeb691917120e2413b30534`，12 月 7 日报告中的脚本摘要取自同一脚本的 CRLF 检出。
+
+### 2026-12-09 新检出复跑结果
+
+用公开版本 `0cb212d` 新建检出，按锁文件安装依赖、构建前端并初始化新数据库卷。复用了本机的 WSL 工具、Chromium 和数据库镜像。浏览器运行 `4bd98375-06cd-46ab-9037-f76b3c9d2a0b` 通过 8 项检查，6 张截图的 SHA-256 与本次浏览器报告一致。
+
+讨论稿 V3 写出“保证提高效率80%”，页面禁用批准，对同版提交批准请求返回 422。细节稿 V1 返工为 V2，保留两栏待办正文，新增“【虚构演示】”和请求补证的说明。刷新后，选稿理由记录在该 V2（`8b479a83-c93f-4aea-b71f-fef041ff80b9`）。第三份日常稿 V1 通过合规检查，保留为备选。
+
+独立 API 运行 `7f6a1d6a-011f-4f9c-a0c3-8a2324be1b07` 通过编辑后批准、模拟登记与反馈流程。SQLite 排练通过 21 项检查。本轮由脚本操作虚构案例，真人独立完成所需时间和与直接提示词的效果差异仍待实测。
